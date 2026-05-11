@@ -1,0 +1,50 @@
+# ══════════════════════════════════════════════════════════
+#  Viral Content Studio — Unified Requirements
+#  Covers: Viral Clip Generator + 3D Product Ad Generator
+# ══════════════════════════════════════════════════════════
+
+# ── Downloading ────────────────────────────────────────────
+yt-dlp>=2024.4.9
+
+# ── AI / ML ────────────────────────────────────────────────
+openai-whisper>=20231117
+torch>=2.0.0
+torchaudio>=2.0.0
+torchvision>=0.15.0
+
+# ── 3D / Image processing ──────────────────────────────────
+rembg[gpu]>=2.0.50          # Background removal (U2Net)
+opencv-python>=4.8.0        # Image ops + 3D rendering
+Pillow>=10.0.0              # 2D image manipulation
+numpy>=1.24.0
+scipy>=1.10.0
+
+# ── Video / Audio ──────────────────────────────────────────
+ffmpeg-python>=0.2.0
+soundfile>=0.12.1           # Audio file writing
+pydub>=0.25.1
+
+# ── Web automation (social media upload) ──────────────────
+selenium>=4.15.0
+webdriver-manager>=4.0.1
+
+# ── NLP / Text processing ──────────────────────────────────
+nltk>=3.8.1
+textstat>=0.7.3
+
+# ── CLI & Utilities ────────────────────────────────────────
+rich>=13.7.0
+loguru>=0.7.0
+python-dotenv>=1.0.0
+tqdm>=4.66.0
+click>=8.1.0
+pydantic>=2.5.0
+python-dateutil>=2.8.0
+requests>=2.31.0
+
+# ── Optional — Local LLM scoring ──────────────────────────
+# ollama>=0.1.0   # Install separately: pip install ollama
+
+# ── Optional — Alternative mesh generation ────────────────
+# trimesh>=4.0.0  # pip install trimesh
+# imageio>=2.33.0 # pip install imageio[ffmpeg]

@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viral Content Studio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --sidebar-bg: #1e293b;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #22d3ee;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            padding: 30px 20px;
+            z-index: 100;
+        }
+
+        .sidebar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, var(--accent), var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .sidebar-brand::after {
+            content: ' v2.1';
+            font-size: 0.6rem;
+            vertical-align: super;
+            opacity: 0.5;
+        }
+
+        .nav-item {
+            padding: 14px 20px;
+            margin-bottom: 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-muted);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 20px;
+            border-top: 1px solid #334155;
+        }
+
+        .logout-btn {
+            color: var(--error);
+            text-decoration: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .logout-btn:hover {
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            max-height: 100vh;
+            overflow-y: auto;
+            position: relative;
+            box-sizing: border-box;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 35px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            margin-bottom: 30px;
+            border: 1px solid #334155;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 14px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: white;
+            font-size: 1rem;
+        }
+
+        .btn {
+            padding: 16px 24px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Status & Logs */
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .status-running {
+            background: rgba(99, 102, 241, 0.2);
+            color: var(--accent);
+        }
+
+        .status-done {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+
+        .status-error {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--error);
+        }
+
+        .logs {
+            background: #000;
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid #334155;
+            color: #10b981;
+        }
+
+        .video-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #334155;
+            margin-bottom: 15px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 600px;
+            border: 1px solid #334155;
+        }
+
+        .p-box {
+            padding: 15px;
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #94a3b8;
+        }
+
+        .p-box.active {
+            background: rgba(99, 102, 241, 0.1);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="sidebar-brand">Viral Studio</div>
+
+        <div class="nav-item active" id="nav-clip" onclick="switchTab('clip')">🎬 Viral Clips</div>
+        <div class="nav-item" id="nav-ad" onclick="switchTab('ad')">📦 3D Product Ads</div>
+        <div class="nav-item" id="nav-accounts" onclick="switchTab('accounts')">🔗 Link Accounts</div>
+        <div class="nav-item" id="nav-history" onclick="switchTab('history')">📂 History Gallery</div>
+        <div class="nav-item" id="nav-queue" onclick="switchTab('queue')">⏳ Automated Queue</div>
+
+        <div class="sidebar-footer">
+            <a href="/logout" class="logout-btn">🚪 Logout</a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="container">
+            <!-- PAGE: ACCOUNTS -->
+            <div id="accounts-section" class="hidden animate-fade-in">
+                <h1 style="margin-bottom: 10px; font-size: 2.2rem; color: #fff;">Link Social Media Accounts</h1>
+                <p class="subtitle" style="margin-bottom: 40px;">Authenticate once to enable 1-click scheduling for all
+                    platforms.</p>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px;">
+                    <div class="card" style="text-align: center; padding: 30px; position: relative;">
+                        <div id="status-tiktok" class="status-badge"
+                            style="position: absolute; top: 15px; right: 15px; font-size: 0.7rem; background: rgba(148, 163, 184, 0.1); color: #94a3b8;">
+                            NOT LINKED</div>
+                        <div style="font-size: 3rem; margin-bottom: 15px;">🎵</div>
+                        <h3>TikTok</h3>
+                        <p class="subtitle" style="font-size: 0.8rem; margin: 10px 0 20px;">Auto-post to Shorts</p>
+                        <button class="btn" id="btn-link-tiktok" style="width: 100%;"
+                            onclick="openSocialLogin('tiktok')">Link TikTok</button>
+                    </div>
+                    <div class="card" style="text-align: center; padding: 30px; position: relative;">
+                        <div id="status-instagram" class="status-badge"
+                            style="position: absolute; top: 15px; right: 15px; font-size: 0.7rem; background: rgba(148, 163, 184, 0.1); color: #94a3b8;">
+                            NOT LINKED</div>
+                        <div style="font-size: 3rem; margin-bottom: 15px;">📸</div>
+                        <h3>Instagram</h3>
+                        <p class="subtitle" style="font-size: 0.8rem; margin: 10px 0 20px;">Auto-post to Reels</p>
+                        <button class="btn" id="btn-link-instagram" style="width: 100%;"
+                            onclick="openSocialLogin('instagram')">Link Instagram</button>
+                    </div>
+                    <div class="card" style="text-align: center; padding: 30px; position: relative;">
+                        <div id="status-facebook" class="status-badge"
+                            style="position: absolute; top: 15px; right: 15px; font-size: 0.7rem; background: rgba(148, 163, 184, 0.1); color: #94a3b8;">
+                            NOT LINKED</div>
+                        <div style="font-size: 3rem; margin-bottom: 15px;">👤</div>
+                        <h3>Facebook</h3>
+                        <p class="subtitle" style="font-size: 0.8rem; margin: 10px 0 20px;">Auto-post to Reels</p>
+                        <button class="btn" id="btn-link-facebook" style="width: 100%;"
+                            onclick="openSocialLogin('facebook')">Link Facebook</button>
+                    </div>
+                    <div class="card" style="text-align: center; padding: 30px; position: relative;">
+                        <div id="status-youtube" class="status-badge"
+                            style="position: absolute; top: 15px; right: 15px; font-size: 0.7rem; background: rgba(148, 163, 184, 0.1); color: #94a3b8;">
+                            NOT LINKED</div>
+                        <div style="font-size: 3rem; margin-bottom: 15px;">📺</div>
+                        <h3>YouTube</h3>
+                        <p class="subtitle" style="font-size: 0.8rem; margin: 10px 0 20px;">Auto-post to Shorts</p>
+                        <button class="btn" id="btn-link-youtube" style="width: 100%;"
+                            onclick="openSocialLogin('youtube')">Link YouTube</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: CLIPS -->
+            <div id="clip-section" class="animate-fade-in">
+                <h1 style="margin-bottom: 10px; font-size: 2.2rem; color: #fff;">Viral Clip Generator</h1>
+                <p class="subtitle" style="margin-bottom: 40px;">Turn long videos into viral shorts using AI analysis.
+                </p>
+
+                <div class="card">
+                    <div class="form-group">
+                        <label>Video URL</label>
+                        <input type="text" id="url" placeholder="Paste YouTube/TikTok URL here..."
+                            oninput="updateUrlPreview()">
+                    </div>
+                    <div id="url-preview-container" class="hidden"
+                        style="margin-bottom: 25px; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16/9;">
+                        <iframe id="url-preview-iframe" width="100%" height="100%" frameborder="0"
+                            allowfullscreen></iframe>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                        <div class="form-group">
+                            <label>Whisper Model</label>
+                            <select id="whisper-model">
+                                <option value="tiny" selected>Tiny (Fastest)</option>
+                                <option value="base">Base</option>
+                                <option value="small">Small</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Clips count</label>
+                            <input type="number" id="num-clips" value="3">
+                        </div>
+                        <div class="form-group">
+                            <label>Caption Style</label>
+                            <select id="caption-style">
+                                <option value="modern" selected>Modern</option>
+                                <option value="bold">Bold</option>
+                                <option value="tiktok">TikTok</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                            <input type="checkbox" id="auto-upload"> Auto-Schedule after creation
+                        </label>
+                    </div>
+                    <button class="btn" style="width: 100%;" id="btn-clip" onclick="startClip()">🎬 Generate Viral
+                        Clips</button>
+
+                    <div id="clip-status-display" class="hidden" style="margin-top: 30px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <strong>Pipeline Status</strong>
+                            <span id="clip-status-label" class="status-badge status-running">RUNNING</span>
+                        </div>
+                        <div id="clip-logs-container" class="logs"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: ADS -->
+            <div id="ad-section" class="hidden animate-fade-in">
+                <h1 style="margin-bottom: 10px; font-size: 2.2rem; color: #fff;">3D Product Ads</h1>
+                <p class="subtitle" style="margin-bottom: 40px;">Create cinematic 3D animations from product photos.</p>
+
+                <div class="card">
+                    <div class="form-group">
+                        <label>Product Image</label>
+                        <input type="file" id="image" accept="image/*" onchange="updateImagePreview()">
+                    </div>
+                    <div id="image-preview-container" class="hidden" style="text-align: center; margin-bottom: 20px;">
+                        <img id="image-preview"
+                            style="max-height: 250px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div class="form-group">
+                            <label>Animation Style</label>
+                            <select id="animation">
+                                <option value="rotate_zoom" selected>Rotate + Zoom</option>
+                                <option value="orbit">Orbit</option>
+                                <option value="pan">Pan</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Music</label>
+                            <select id="music">
+                                <option value="upbeat" selected>Upbeat</option>
+                                <option value="epic">Epic</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn" style="width: 100%;" id="btn-ad" onclick="startAd()">📦 Create 3D Ad</button>
+
+                    <div id="ad-status-display" class="hidden" style="margin-top: 30px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <strong>Ad Status</strong>
+                            <span id="ad-status-label" class="status-badge status-running">RUNNING</span>
+                        </div>
+                        <div id="ad-logs-container" class="logs"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: HISTORY -->
+            <div id="history-section" class="hidden animate-fade-in">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                    <h1>History Gallery</h1>
+                    <button class="btn" style="padding: 10px 20px;" onclick="openBulkSchedule()">📅 Bulk Schedule
+                        Selection</button>
+                </div>
+
+                <h3 style="margin-bottom: 20px;">🎬 Viral Clips</h3>
+                <div id="history-clips"
+                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 25px; margin-bottom: 50px;">
+                </div>
+
+                <h3 style="margin-bottom: 20px;">📦 3D Product Ads</h3>
+                <div id="history-ads"
+                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 25px;">
+                </div>
+                <div style="height: 100px;"></div> <!-- Bottom spacer for scroll -->
+            </div>
+
+            <!-- PAGE: QUEUE -->
+            <div id="queue-section" class="hidden animate-fade-in">
+                <h1>Automated Queue</h1>
+                <p class="subtitle" style="margin-bottom: 30px;">Manage your scheduled social media posts.</p>
+                <div class="card" id="queue-list" style="padding: 0; overflow: hidden;">
+                    <div style="padding: 50px; text-align: center; color: var(--text-muted);">No posts in queue.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Enhanced Schedule Modal -->
+    <div id="schedule-modal" class="modal">
+        <div class="modal-content animate-fade-in"
+            style="background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(20px);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                <h2
+                    style="margin: 0; font-size: 1.8rem; background: linear-gradient(to right, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+                    🚀 Social Distribution</h2>
+                <button onclick="closeModal()"
+                    style="background: none; border: none; color: #94a3b8; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label style="color: #fff; margin-bottom: 15px;">Select Destination Platforms</label>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+                    <div class="platform-selector" onclick="togglePlatform('tiktok')">
+                        <input type="checkbox" id="sched-tiktok" style="display: none;" checked>
+                        <div id="box-tiktok" class="p-box active">
+                            <span style="font-size: 1.2rem;">🎵</span>
+                            <span>TikTok Shorts</span>
+                        </div>
+                    </div>
+                    <div class="platform-selector" onclick="togglePlatform('youtube')">
+                        <input type="checkbox" id="sched-youtube" style="display: none;" checked>
+                        <div id="box-youtube" class="p-box active">
+                            <span style="font-size: 1.2rem;">📺</span>
+                            <span>YouTube Shorts</span>
+                        </div>
+                    </div>
+                    <div class="platform-selector" onclick="togglePlatform('instagram')">
+                        <input type="checkbox" id="sched-instagram" style="display: none;">
+                        <div id="box-instagram" class="p-box">
+                            <span style="font-size: 1.2rem;">📸</span>
+                            <span>Instagram Reels</span>
+                        </div>
+                    </div>
+                    <div class="platform-selector" onclick="togglePlatform('facebook')">
+                        <input type="checkbox" id="sched-facebook" style="display: none;">
+                        <div id="box-facebook" class="p-box">
+                            <span style="font-size: 1.2rem;">👤</span>
+                            <span>Facebook Reels</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="form-group">
+                    <label>Start Distribution At</label>
+                    <input type="datetime-local" id="sched-time" style="background: #0f172a;">
+                </div>
+                <div class="form-group" id="interval-group">
+                    <label>Spacing (Hours)</label>
+                    <input type="number" id="sched-interval" value="24" style="background: #0f172a;">
+                </div>
+            </div>
+
+            <div
+                style="margin-top: 10px; padding: 15px; background: rgba(16, 185, 129, 0.05); border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.1); margin-bottom: 25px;">
+                <p id="schedule-summary" style="font-size: 0.85rem; color: #10b981; margin: 0;">Post will be queued
+                    immediately using your linked account sessions.</p>
+            </div>
+
+            <button class="btn"
+                style="width: 100%; padding: 18px; font-size: 1.1rem; box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);"
+                id="btn-confirm-schedule" onclick="confirmSchedule()">Confirm Distribution</button>
+        </div>
+    </div>
+
+    <script>
+        let clipInterval, adInterval;
+        let clipJobId = localStorage.getItem('activeClipJobId');
+        let adJobId = localStorage.getItem('activeAdJobId');
+
+        window.onload = () => {
+            if (clipJobId) initMonitoring(clipJobId, 'clip');
+            if (adJobId) initMonitoring(adJobId, 'ad');
+            switchTab('clip');
+        };
+
+        function switchTab(mode) {
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.id === 'nav-' + mode) item.classList.add('active');
+            });
+
+            ['clip-section', 'ad-section', 'history-section', 'queue-section', 'accounts-section'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(mode + '-section').classList.remove('hidden');
+
+            if (mode === 'history') loadHistory();
+            if (mode === 'queue') fetchQueue();
+            if (mode === 'accounts') {
+                loadAccountStatus();
+                if (!window.accountInterval) {
+                    window.accountInterval = setInterval(loadAccountStatus, 5000);
+                }
+            } else {
+                if (window.accountInterval) {
+                    clearInterval(window.accountInterval);
+                    window.accountInterval = null;
+                }
+            }
+        }
+
+        async function loadAccountStatus() {
+            try {
+                const resp = await fetch('/api/accounts/status');
+                const status = await resp.json();
+                for (const platform in status) {
+                    const badge = document.getElementById('status-' + platform);
+                    const btn = document.getElementById('btn-link-' + platform);
+
+                    // Remove existing disconnect button if any
+                    const existingDisc = document.getElementById('btn-disc-' + platform);
+                    if (existingDisc) existingDisc.remove();
+
+                    if (status[platform]) {
+                        badge.innerText = 'CONNECTED ✅';
+                        badge.style.background = 'rgba(16, 185, 129, 0.2)';
+                        badge.style.color = '#10b981';
+                        btn.innerText = 'Re-link Session';
+                        btn.style.background = '#334155';
+
+                        // Add disconnect button
+                        const discBtn = document.createElement('button');
+                        discBtn.id = 'btn-disc-' + platform;
+                        discBtn.className = 'btn';
+                        discBtn.style = 'width: 100%; margin-top: 10px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); font-size: 0.8rem; padding: 10px;';
+                        discBtn.innerText = 'Disconnect Account';
+                        discBtn.onclick = () => disconnectSocialAccount(platform);
+                        btn.parentNode.appendChild(discBtn);
+                    } else {
+                        badge.innerText = 'NOT LINKED';
+                        badge.style.background = 'rgba(148, 163, 184, 0.1)';
+                        badge.style.color = '#94a3b8';
+                        btn.innerText = 'Link Account';
+                        btn.style.background = 'var(--primary)';
+                    }
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function disconnectSocialAccount(platform) {
+            if (!confirm(`Are you sure you want to disconnect ${platform}?`)) return;
+            try {
+                const resp = await fetch('/api/accounts/disconnect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ platform })
+                });
+                const res = await resp.json();
+                if (res.message) {
+                    loadAccountStatus();
+                } else {
+                    alert(res.error);
+                }
+            } catch (e) { alert(e); }
+        }
+
+        function togglePlatform(id) {
+            const cb = document.getElementById('sched-' + id);
+            cb.checked = !cb.checked;
+            document.getElementById('box-' + id).classList.toggle('active', cb.checked);
+        }
+
+        async function openSocialLogin(platform) {
+            const resp = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ platform })
+            });
+            const res = await resp.json();
+            alert(res.message || res.error);
+        }
+
+        async function startClip() {
+            const url = document.getElementById('url').value;
+            if (!url) return alert('Enter URL');
+            const btn = document.getElementById('btn-clip');
+            btn.disabled = true;
+            btn.innerText = 'Initializing...';
+            try {
+                const resp = await fetch('/api/clip', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url,
+                        whisper_model: document.getElementById('whisper-model').value,
+                        num_clips: document.getElementById('num-clips').value,
+                        caption_style: document.getElementById('caption-style').value,
+                        auto_upload: document.getElementById('auto-upload').checked
+                    })
+                });
+                const res = await resp.json();
+                if (res.job_id) initMonitoring(res.job_id, 'clip');
+                else alert('Error: ' + res.error);
+            } catch (e) { alert('Error: ' + e); }
+            btn.disabled = false;
+            btn.innerText = '🎬 Generate Viral Clips';
+        }
+
+        async function startAd() {
+            const file = document.getElementById('image').files[0];
+            if (!file) return alert('Select image');
+            const btn = document.getElementById('btn-ad');
+            btn.disabled = true;
+            btn.innerText = 'Uploading...';
+            try {
+                const formData = new FormData();
+                formData.append('image', file);
+                formData.append('animation', document.getElementById('animation').value);
+                formData.append('music', document.getElementById('music').value);
+                const resp = await fetch('/api/ad', { method: 'POST', body: formData });
+                const res = await resp.json();
+                if (res.job_id) initMonitoring(res.job_id, 'ad');
+                else alert('Error: ' + res.error);
+            } catch (e) { alert('Error: ' + e); }
+            btn.disabled = false;
+            btn.innerText = '📦 Create 3D Ad';
+        }
+
+        function initMonitoring(jid, type) {
+            localStorage.setItem(`active${type.charAt(0).toUpperCase() + type.slice(1)}JobId`, jid);
+            document.getElementById(`${type}-status-display`).classList.remove('hidden');
+            const interval = setInterval(async () => {
+                try {
+                    const resp = await fetch(`/api/job/${jid}`);
+                    const job = await resp.json();
+                    const logs = document.getElementById(`${type}-logs-container`);
+                    logs.innerHTML = job.logs.map(l => `<div>${l}</div>`).join('');
+                    logs.scrollTop = logs.scrollHeight;
+                    if (job.status === 'done' || job.status === 'error') {
+                        clearInterval(interval);
+                        document.getElementById(`${type}-status-label`).className = `status-badge status-${job.status}`;
+                        document.getElementById(`${type}-status-label`).innerText = job.status.toUpperCase();
+                        if (job.status === 'done') loadHistory();
+                    }
+                } catch (e) { console.error(e); }
+            }, 1000);
+        }
+
+        async function loadHistory() {
+            try {
+                const resp = await fetch('/api/history');
+                const data = await resp.json();
+                const render = (files, id) => {
+                    const container = document.getElementById(id);
+                    container.innerHTML = files.length ? '' : '<div class="subtitle">No items yet.</div>';
+                    files.forEach(f => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.style = 'padding: 0; overflow: hidden; border: 1px solid #334155; display: flex; flex-direction: column; height: 100%;';
+                        card.dataset.item = JSON.stringify(f); // Safe storage
+                        card.innerHTML = `
+                            <div style="position: relative; aspect-ratio: 9/16; background: #000;">
+                                <video src="/${f.path}" style="width: 100%; height: 100%; object-fit: cover;"></video>
+                                <input type="checkbox" class="item-select" style="position: absolute; top: 15px; left: 15px; width: 22px; height: 22px; cursor: pointer; z-index: 10;">
+                            </div>
+                            <div style="padding: 15px; flex: 1; display: flex; flex-direction: column;">
+                                <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 5px; color: #fff;">${f.title || 'Untitled Clip'}</div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 15px; flex: 1;">
+                                    ${(f.hashtags || []).map(h => '#' + h).join(' ')}
+                                </div>
+                                <button class="btn" style="padding: 10px; font-size: 0.8rem; width: 100%;" onclick="openModalForCard(this)">
+                                    📅 Schedule Post
+                                </button>
+                            </div>
+                        `;
+                        // Store full data on the button's parent for easy access
+                        card.dataset.item = JSON.stringify(f);
+                        container.appendChild(card);
+                    });
+                };
+                render(data.clips || [], 'history-clips');
+                render(data.ads || [], 'history-ads');
+            } catch (e) {
+                console.error('History load failed:', e);
+                document.getElementById('history-clips').innerHTML = '<div class="error">Failed to load content. Please check server logs.</div>';
+            }
+        }
+
+        async function fetchQueue() {
+            try {
+                const resp = await fetch('/api/scheduled');
+                const queue = await resp.json();
+                const container = document.getElementById('queue-list');
+                container.innerHTML = queue.length ? queue.map(i => `
+                    <div style="padding: 15px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-weight:600;">${i.title}</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">📍 ${i.platform} • 📅 ${new Date(i.scheduled_at).toLocaleString()}</div>
+                        </div>
+                        <span class="status-badge status-${i.status}">${i.status.toUpperCase()}</span>
+                    </div>
+                `).join('') : '<div style="padding: 50px; text-align: center;">Empty.</div>';
+            } catch (e) { console.error(e); }
+        }
+
+        function updateUrlPreview() {
+            const url = document.getElementById('url').value;
+            const container = document.getElementById('url-preview-container');
+            const iframe = document.getElementById('url-preview-iframe');
+            if (url.includes('youtube.com/watch?v=')) {
+                const id = url.split('v=')[1].split('&')[0];
+                iframe.src = 'https://www.youtube.com/embed/' + id;
+                container.classList.remove('hidden');
+            } else container.classList.add('hidden');
+        }
+
+        function updateImagePreview() {
+            const file = document.getElementById('image').files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    document.getElementById('image-preview').src = e.target.result;
+                    document.getElementById('image-preview-container').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        let currentScheduleItem = null;
+        function openModalForCard(btn) {
+            const card = btn.closest('.card');
+            const item = JSON.parse(card.dataset.item);
+            openScheduleModal(item.path, item.title, item.caption || '', item.hashtags || []);
+        }
+        function openScheduleModal(p, t, c, h) {
+            currentScheduleItem = { path: p, title: t, caption: c, hashtags: h };
+            document.getElementById('sched-time').value = new Date().toISOString().slice(0, 16);
+            document.getElementById('schedule-modal').style.display = 'flex';
+        }
+        function openBulkSchedule() {
+            const selected = Array.from(document.querySelectorAll('.item-select:checked')).map(cb => {
+                const item = JSON.parse(cb.closest('.card').dataset.item);
+                return {
+                    video_path: item.path,
+                    title: item.title,
+                    caption: item.caption || '',
+                    hashtags: item.hashtags || []
+                };
+            });
+            if (!selected.length) return alert('Select items first');
+            currentScheduleItem = { isBulk: true, items: selected };
+            document.getElementById('sched-time').value = new Date().toISOString().slice(0, 16);
+            document.getElementById('schedule-modal').style.display = 'flex';
+        }
+        function closeModal() { document.getElementById('schedule-modal').style.display = 'none'; }
+
+        async function confirmSchedule() {
+            const platforms = [];
+            if (document.getElementById('sched-tiktok').checked) platforms.push('tiktok');
+            if (document.getElementById('sched-youtube').checked) platforms.push('youtube');
+            if (document.getElementById('sched-instagram').checked) platforms.push('instagram');
+            if (document.getElementById('sched-facebook').checked) platforms.push('facebook');
+
+            if (platforms.length === 0) return alert('Please select at least one platform');
+
+            const btn = document.getElementById('btn-confirm-schedule');
+            btn.disabled = true;
+            btn.innerText = 'Queuing Distribution...';
+
+            const body = currentScheduleItem.isBulk ? {
+                items: currentScheduleItem.items.map(i => ({ ...i, platforms })),
+                start_time: document.getElementById('sched-time').value,
+                interval: document.getElementById('sched-interval').value
+            } : {
+                items: [{ ...currentScheduleItem, platforms, video_path: currentScheduleItem.path }],
+                start_time: document.getElementById('sched-time').value,
+                interval: document.getElementById('sched-interval').value
+            };
+
+            try {
+                const resp = await fetch('/api/schedule/bulk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const res = await resp.json();
+                if (res.message) {
+                    alert('Posts successfully queued for distribution!');
+                    closeModal();
+                    switchTab('queue');
+                } else {
+                    alert('Error: ' + res.error);
+                }
+            } catch (e) {
+                alert('Connection error: ' + e);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Confirm Distribution';
+            }
+        }
+    </script>
+
+
+    <script src="http://localhost:8000/chatbot-widget.js" OpenCode includes free models OpenCode includes free models
+        data-api-key="uccc_1dedaba9c96be346bf26834626bfe1f0603cb0da8c970e43" so you can start immediately. so you can
+        start immediately. data-api-url="http://localhost:8000"></script>
+</body>
+
+</html>

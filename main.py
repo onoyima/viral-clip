@@ -39,6 +39,11 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 from rich.panel import Panel
 
+# Ensure local ffmpeg (downloaded) is discoverable
+_ffmpeg_local = Path("tools/ffmpeg_extracted2/ffmpeg-7.1-essentials_build/bin")
+if _ffmpeg_local.exists():
+    os.environ["PATH"] = str(_ffmpeg_local.resolve()) + os.pathsep + os.environ.get("PATH", "")
+
 # -- path setup ----------------------------------------------------------------
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 

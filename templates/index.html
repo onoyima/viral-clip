@@ -615,6 +615,18 @@
             }
         }
 
+
+        async function loginSocialAccount(platform) {
+            const resp = await fetch('/api/login', { 
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({platform})
+            });
+            const data = await resp.json();
+            if (data.auth_url) { window.location.href = data.auth_url; return; }
+            if (data.message) { alert(data.message); setTimeout(loadAccountStatus, 5000); }
+            else { alert('Error: ' + (data.error || 'Unknown error')); }
+        }
         async function loadAccountStatus() {
             try {
                 const resp = await fetch('/api/accounts/status');

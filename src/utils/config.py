@@ -5,6 +5,12 @@ from typing import List, Optional
 from pathlib import Path
 import os
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except Exception:
+    pass
+
 
 @dataclass
 class Config:
@@ -83,6 +89,18 @@ class Config:
     facebook_username: Optional[str] = None
     facebook_password: Optional[str] = None
 
+    # --------------------------------------------------
+    # OAUTH2 / API CONFIG
+    # --------------------------------------------------
+    oauth_redirect_base: str = "http://localhost:5050"
+    google_client_id: Optional[str] = None
+    google_client_secret: Optional[str] = None
+    meta_app_id: Optional[str] = None
+    meta_app_secret: Optional[str] = None
+    tiktok_client_key: Optional[str] = None
+    tiktok_client_secret: Optional[str] = None
+    youtube_privacy_status: str = "private"
+
     def __post_init__(self):
         """Load env credentials and seed, ensure directories exist."""
         self.tiktok_username = os.getenv("TIKTOK_USERNAME", self.tiktok_username)
@@ -91,6 +109,15 @@ class Config:
         self.instagram_password = os.getenv("INSTAGRAM_PASSWORD", self.instagram_password)
         self.facebook_username = os.getenv("FACEBOOK_USERNAME", self.facebook_username)
         self.facebook_password = os.getenv("FACEBOOK_PASSWORD", self.facebook_password)
+
+        self.oauth_redirect_base = os.getenv("OAUTH_REDIRECT_BASE", self.oauth_redirect_base)
+        self.google_client_id = os.getenv("GOOGLE_CLIENT_ID", self.google_client_id)
+        self.google_client_secret = os.getenv("GOOGLE_CLIENT_SECRET", self.google_client_secret)
+        self.meta_app_id = os.getenv("META_APP_ID", self.meta_app_id)
+        self.meta_app_secret = os.getenv("META_APP_SECRET", self.meta_app_secret)
+        self.tiktok_client_key = os.getenv("TIKTOK_CLIENT_KEY", self.tiktok_client_key)
+        self.tiktok_client_secret = os.getenv("TIKTOK_CLIENT_SECRET", self.tiktok_client_secret)
+        self.youtube_privacy_status = os.getenv("YOUTUBE_PRIVACY_STATUS", self.youtube_privacy_status)
 
         # Reproducibility seed for 3D generation
         if self.seed is not None:

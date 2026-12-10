@@ -21,6 +21,8 @@ from functools import wraps
 
 from src.utils.config import Config
 from src.scheduler.social_scheduler import SocialScheduler
+from src.utils.oauth_manager import OAuthManager
+from src.utils.token_store import TokenStore
 
 # Hardcoded credentials
 USER_DB = {
@@ -29,6 +31,11 @@ USER_DB = {
 
 app = Flask(__name__)
 app.secret_key = "viral-content-studio-2026-secure-key"
+
+# Ensure local ffmpeg (downloaded) is discoverable
+_ffmpeg_local = Path("tools/ffmpeg_extracted2/ffmpeg-7.1-essentials_build/bin")
+if _ffmpeg_local.exists():
+    os.environ["PATH"] = str(_ffmpeg_local.resolve()) + os.pathsep + os.environ.get("PATH", "")
 
 def login_required(f):
     @wraps(f)
@@ -45,6 +52,8 @@ def login_required(f):
 config = Config()
 scheduler = SocialScheduler(config)
 scheduler.start()
+token_store = TokenStore()
+oauth_manager = OAuthManager(config, token_store)
 
 # In-memory job store
 JOBS: Dict[str, dict] = {}
@@ -98,10 +107,11 @@ def run_clip_job(jid: str, url: str, opts: dict):
     ]
     if opts.get("skip_subtitles"):
         cmd.append("--skip-subtitles")
-    
     if opts.get("auto_upload"):
-        cmd.remove("--skip-upload")
-        cmd.append("--upload")
+        if "--skip-upload" in cmd:
+            cmd.remove("--skip-upload")
+        platforms = opts.get("platforms") or ["youtube"]
+        cmd.extend(["--platforms", *platforms])
 
     _run_subprocess(jid, cmd)
 
@@ -125,10 +135,11 @@ def run_ad_job(jid: str, image_path: str, opts: dict):
     ]
     if opts.get("bg_gradient"):
         cmd.append("--bg-gradient")
-    
     if opts.get("auto_upload"):
-        cmd.remove("--skip-upload")
-        cmd.append("--upload")
+        if "--skip-upload" in cmd:
+            cmd.remove("--skip-upload")
+        platforms = opts.get("platforms") or ["youtube"]
+        cmd.extend(["--platforms", *platforms])
     if opts.get("no_3d"):
         cmd.append("--no-3d")
     if opts.get("add_text"):
@@ -431,15 +442,12 @@ def get_scheduled():
 @app.route("/api/accounts/status")
 @login_required
 def get_accounts_status():
-    """Check which social accounts are connected by looking for valid session files."""
+    """Check which social accounts are connected (OAuth tokens or legacy browser profiles)."""
     platforms = ["tiktok", "instagram", "facebook", "youtube"]
-    status = {}
+    status = oauth_manager.status()
     base_path = Path(__file__).parent / "temp"
     for p in platforms:
         profile_path = base_path / f"chrome_profile_{p}"
-        
-        # A more robust check: Look for the Cookies file which indicates a session exists
-        # Chrome stores cookies in 'Cookies' (old) or 'Network/Cookies' (new)
         has_cookies = False
         if profile_path.exists():
             cookie_paths = [
@@ -449,72 +457,79 @@ def get_accounts_status():
                 profile_path / "Default" / "Network" / "Cookies"
             ]
             has_cookies = any(cp.exists() for cp in cookie_paths)
-            
-        status[p] = has_cookies
+        status[p] = bool(status.get(p)) or has_cookies
     return jsonify(status)
 
 
 @app.route("/api/accounts/disconnect", methods=["POST"])
 @login_required
 def disconnect_account():
-    """Remove a connected social account by deleting its profile folder."""
-    platform = request.json.get("platform")
+    """Disconnect OAuth token and/or remove legacy browser profile."""
+    platform = (request.json or {}).get("platform")
     if not platform:
         return jsonify({"error": "Missing platform"}), 400
-    
+    oauth_manager.disconnect(platform)
     base_path = Path(__file__).parent / "temp"
     profile_path = base_path / f"chrome_profile_{platform}"
-    
     if profile_path.exists():
         try:
-            import shutil
-            import subprocess
-            
-            # Try to kill any chrome processes that might be locking the folder
-            try:
-                # On Windows, we can use taskkill to be sure
-                subprocess.run(['taskkill', '/F', '/IM', 'chrome.exe', '/T'], capture_output=True)
-                time.sleep(1) # Give it a second to release files
-            except:
-                pass
-
-            # Robust deletion: try several times or clear content if rmtree fails
+            import shutil, stat
             def remove_readonly(func, path, excinfo):
-                import os, stat
                 os.chmod(path, stat.S_IWRITE)
                 func(path)
-
             shutil.rmtree(profile_path, onerror=remove_readonly)
-            return jsonify({"message": f"Successfully disconnected {platform}"})
         except Exception as e:
-            logger.error(f"Disconnect failed: {e}")
-            return jsonify({"error": f"Failed to disconnect: Make sure all Chrome windows are closed and try again. ({str(e)})"}), 500
-    else:
-        return jsonify({"message": f"{platform} was not connected"}), 200
+            return jsonify({"error": f"Token removed but failed to remove browser profile: {e}"}), 500
+    return jsonify({"message": f"Disconnected {platform}"})
+
+
+@app.route("/api/oauth/start/<platform>")
+@login_required
+def oauth_start(platform):
+    try:
+        url = oauth_manager.get_auth_url(platform)
+        return redirect(url)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.route("/oauth/<platform>/callback")
+def oauth_callback(platform):
+    code = request.args.get("code")
+    state = request.args.get("state")
+    error = request.args.get("error")
+    if error:
+        return f"OAuth error: {error}", 400
+    if not code or not state:
+        return "Missing code/state", 400
+    try:
+        oauth_manager.exchange_code(platform, code, state)
+        return redirect(url_for('index'))
+    except Exception as e:
+        return f"OAuth exchange failed: {e}", 400
 
 
 @app.route("/api/login", methods=["POST"])
 @login_required
 def social_login():
-    """Open a browser window for manual login."""
-    platform = request.json.get("platform")
+    """Start OAuth2 connection (API) for a platform."""
+    platform = (request.json or {}).get("platform")
     if not platform:
         return jsonify({"error": "Missing platform"}), 400
-    
     try:
-        # We don't want to block the Flask app, but we can't easily return the driver
-        # Just open it in a thread or let it be
-        import threading
-        def _open():
-            from src.uploaders.social_media_uploader import SocialMediaUploader
-            from src.utils.config import Config
-            uploader = SocialMediaUploader(Config())
-            uploader.open_login_window(platform)
-        
-        threading.Thread(target=_open, daemon=True).start()
-        return jsonify({"message": f"Opening login window for {platform}. Please log in in the new window."})
+        url = oauth_manager.get_auth_url(platform)
+        return jsonify({"auth_url": url})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        # Fallback: open browser login window for legacy flow
+        try:
+            def _open():
+                from src.uploaders.social_media_uploader import SocialMediaUploader
+                from src.utils.config import Config
+                SocialMediaUploader(Config()).open_login_window(platform)
+            threading.Thread(target=_open, daemon=True).start()
+            return jsonify({"message": f"OAuth not configured ({e}). Opened browser login window for manual fallback."})
+        except Exception as e2:
+            return jsonify({"error": f"OAuth not configured: {e}; fallback failed: {e2}"}), 500
 
 
 if __name__ == "__main__":

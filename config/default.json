@@ -1,0 +1,7 @@
+{
+  "whisper_model": "base",
+  "num_clips": 5,
+  "clip_duration": 30,
+  "caption_style": "modern",
+  "platforms": ["tiktok", "instagram", "facebook"]
+}

@@ -1,0 +1,17 @@
+# Core runtime for the v2 pipeline (installed in a venv)
+flask>=3.0
+requests>=2.31
+python-dotenv>=1.0
+psycopg[binary]>=3.1
+
+# Tests
+pytest>=8.0
+
+# Optional: Cloudflare R2 / S3 uploads (needed for Instagram public URLs)
+# boto3>=1.34
+
+# Optional: source ingestion (add when you implement the ingest handler)
+# yt-dlp>=2024.4.9
+
+# Optional: transcription fallback (prefer existing captions first)
+# faster-whisper>=1.0

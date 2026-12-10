@@ -42,6 +42,9 @@ def schema_statements(dialect: str = "sqlite") -> List[str]:
             rights_status TEXT NOT NULL DEFAULT 'unknown',
             duration_s REAL,
             language TEXT,
+            title TEXT,
+            media_path TEXT,
+            raw_transcript_path TEXT,
             transcript_path TEXT,
             created_at TEXT NOT NULL
         );

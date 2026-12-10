@@ -15,6 +15,9 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from . import queue
+from . import captions
+from . import ingest
+from . import select as selection
 from .config import Config, get_config
 from .db import Database, utcnow_iso
 from .platforms import ClipInfo, get_client
@@ -197,25 +200,153 @@ def handle_publish_job(db: Database, config: Config, payload: Dict[str, Any]) ->
 
 
 # ---------------------------------------------------------------------------
-# Stubs (implemented in later stages)
+# Ingest / transcribe / select
 # ---------------------------------------------------------------------------
 
-def handle_ingest_job(db: Database, config: Config, payload: Dict[str, Any]) -> None:
-    raise NotImplementedError(
-        "ingest handler not implemented yet: wire yt-dlp/audio-only download here"
+def _passthrough_options(payload: Dict[str, Any]) -> Dict[str, Any]:
+    keys = ("limit", "min_s", "max_s", "auto_render")
+    return {key: payload[key] for key in keys if key in payload}
+
+
+def handle_ingest_job(db: Database, config: Config, payload: Dict[str, Any]) -> int:
+    source = payload.get("url") or payload.get("source")
+    if not source:
+        raise ValueError("ingest job requires payload.url or payload.source")
+
+    result = ingest.ingest_source(
+        source,
+        work_dir=Path(config.temp_dir) / "sources",
+        yt_dlp_bin=config.yt_dlp_bin,
+        langs=config.caption_langs,
+        prefer_captions=bool(payload.get("prefer_captions", True)),
+        download_media_flag=bool(payload.get("download_media", False)),
     )
 
+    with db.connect() as conn:
+        source_id = db.insert(
+            conn,
+            "sources",
+            {
+                "url": result.source,
+                "kind": payload.get("kind") or result.kind,
+                "rights_status": payload.get("rights_status", "unknown"),
+                "duration_s": result.duration_s,
+                "language": result.language,
+                "title": result.title,
+                "media_path": result.media_path,
+                "raw_transcript_path": result.transcript_path,
+                "transcript_path": None,
+                "created_at": utcnow_iso(),
+            },
+        )
 
-def handle_transcribe_job(db: Database, config: Config, payload: Dict[str, Any]) -> None:
-    raise NotImplementedError(
-        "transcribe handler not implemented yet: prefer existing captions, then a free API"
+    queue.enqueue_job(
+        db,
+        JobType.TRANSCRIBE,
+        {"source_id": source_id, **_passthrough_options(payload)},
+    )
+    log.info("ingested source %s (%s)", source_id, result.source)
+    return source_id
+
+
+def handle_transcribe_job(db: Database, config: Config, payload: Dict[str, Any]) -> int:
+    source_id = int(payload["source_id"])
+    with db.connect() as conn:
+        source = db.fetchone(conn, "SELECT * FROM sources WHERE id = ?", (source_id,))
+    if source is None:
+        raise ValueError(f"source {source_id} not found")
+
+    raw = source.get("raw_transcript_path")
+    if not raw or not Path(raw).exists():
+        raise NotImplementedError(
+            "no captions available for this source; audio transcription "
+            "(free API / faster-whisper) is not implemented yet"
+        )
+
+    segments = captions.parse_subtitles_file(raw)
+    if not segments:
+        raise ValueError(f"caption file produced no segments: {raw}")
+
+    out = Path(config.temp_dir) / "transcripts" / f"source_{source_id}.json"
+    captions.write_segments_json(segments, out)
+
+    with db.connect() as conn:
+        db.execute(
+            conn,
+            "UPDATE sources SET transcript_path = ?, language = COALESCE(language, ?) WHERE id = ?",
+            (str(out), source.get("language"), source_id),
+        )
+
+    queue.enqueue_job(
+        db, JobType.SELECT, {"source_id": source_id, **_passthrough_options(payload)}
+    )
+    log.info("transcribed source %s: %s segments", source_id, len(segments))
+    return len(segments)
+
+
+def handle_select_job(db: Database, config: Config, payload: Dict[str, Any]) -> List[int]:
+    source_id = int(payload["source_id"])
+    with db.connect() as conn:
+        source = db.fetchone(conn, "SELECT * FROM sources WHERE id = ?", (source_id,))
+    if source is None:
+        raise ValueError(f"source {source_id} not found")
+
+    transcript_path = source.get("transcript_path")
+    if not transcript_path or not Path(transcript_path).exists():
+        raise ValueError(f"source {source_id} has no normalized transcript")
+
+    segments = captions.load_segments_file(transcript_path)
+    candidates = selection.select_candidates(
+        segments,
+        limit=int(payload.get("limit", 6)),
+        min_s=float(payload.get("min_s", 15)),
+        max_s=float(payload.get("max_s", 60)),
     )
 
+    created: List[tuple[int, Any]] = []
+    with db.connect() as conn:
+        for candidate in candidates:
+            candidate_id = db.insert(
+                conn,
+                "candidates",
+                {
+                    "source_id": source_id,
+                    "start_s": candidate.start_s,
+                    "end_s": candidate.end_s,
+                    "transcript_excerpt": candidate.text[:2000],
+                    "features_json": json.dumps(candidate.features),
+                    "llm_score": None,
+                    "status": "selected",
+                    "created_at": utcnow_iso(),
+                },
+            )
+            created.append((candidate_id, candidate))
 
-def handle_select_job(db: Database, config: Config, payload: Dict[str, Any]) -> None:
-    raise NotImplementedError(
-        "select handler not implemented yet: cheap features first, LLM on the top 8"
-    )
+    auto_render = bool(payload.get("auto_render"))
+    media_path = source.get("media_path")
+    if auto_render and media_path:
+        for candidate_id, candidate in created:
+            output = Path(config.output_dir) / f"source{source_id}_c{candidate_id}.mp4"
+            queue.enqueue_job(
+                db,
+                JobType.RENDER,
+                {
+                    "input_path": media_path,
+                    "start_s": candidate.start_s,
+                    "end_s": candidate.end_s,
+                    "output_path": str(output),
+                    "candidate_id": candidate_id,
+                    "caption": {"default": candidate.text[:200]},
+                },
+            )
+    if auto_render and not media_path:
+        log.warning(
+            "auto_render requested for source %s but no media was downloaded", source_id
+        )
+
+    ids = [candidate_id for candidate_id, _ in created]
+    log.info("selected %s candidates for source %s", len(ids), source_id)
+    return ids
 
 
 def handle_metrics_job(db: Database, config: Config, payload: Dict[str, Any]) -> None:

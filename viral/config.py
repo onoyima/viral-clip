@@ -59,6 +59,8 @@ class Config:
     temp_dir: str = "temp"
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
+    yt_dlp_bin: str = "yt-dlp"
+    caption_langs: tuple[str, ...] = ("en",)
 
     # Cloudflare R2 (S3-compatible) for public video URLs
     r2_endpoint: str | None = None
@@ -120,6 +122,8 @@ class Config:
             temp_dir=_env("TEMP_DIR", "temp") or "temp",
             ffmpeg_bin=_env("FFMPEG_BIN", "ffmpeg") or "ffmpeg",
             ffprobe_bin=_env("FFPROBE_BIN", "ffprobe") or "ffprobe",
+            yt_dlp_bin=_env("YTDLP_BIN", "yt-dlp") or "yt-dlp",
+            caption_langs=tuple(_env_list("CAPTION_LANGS", ["en"])),
             r2_endpoint=_env("R2_ENDPOINT"),
             r2_bucket=_env("R2_BUCKET"),
             r2_access_key=_env("R2_ACCESS_KEY_ID"),

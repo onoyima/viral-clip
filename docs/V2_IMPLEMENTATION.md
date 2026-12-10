@@ -22,11 +22,15 @@ pipeline matures.
 | X client (OAuth 1.0a media + post) | `viral/platforms/x.py` | ✅ |
 | TikTok inbox-draft client | `viral/platforms/tiktok.py` | ✅ |
 | R2/S3 storage helper (optional boto3) | `viral/storage.py` | ✅ |
+| Caption/subtitle parsing (SRT/VTT) | `viral/captions.py` | ✅ |
+| Source ingestion (yt-dlp, captions-first) | `viral/ingest.py` | ✅ |
+| Candidate generation + cheap scoring | `viral/select.py` | ✅ |
 | CLI | `viral/cli.py` | ✅ |
-| Tests | `tests/v2/` | ✅ 26 passing |
-| Ingest / transcribe / select / metrics handlers | `viral/worker.py` | 🚧 stubs (fail loudly) |
+| Tests | `tests/v2/` | ✅ 49 passing |
+| Metrics ingestion handler | `viral/worker.py` | 🚧 stub |
 | Flask dashboard | — | ⏳ next |
-| Scheduler UI / auth | — | ⏳ next |
+| LLM ranking / word-level ASS | — | ⏳ next |
+| Multi-account token routing | — | ⏳ next |
 
 ## Quick start
 
@@ -45,9 +49,15 @@ cp .env.v2.example .env      # or export DATABASE_URL=sqlite:///viral.db
 .venv/bin/python -m viral.cli render \
   --input source.mp4 --start 12 --end 48 --output output/clip1.mp4
 
-# Or queue it and let the worker pick it up
+# Or queue a render job and let the worker pick it up
 .venv/bin/python -m viral.cli enqueue-render \
   --input source.mp4 --start 12 --end 48 --output output/clip1.mp4
+.venv/bin/python -m viral.cli worker --once
+
+# Full source pipeline: ingest -> captions -> select (add --download-media to
+# also fetch the video and --auto-render to queue renders for selections)
+.venv/bin/python -m viral.cli ingest --url https://youtu.be/EXAMPLE \
+  --download-media --auto-render --limit 6
 .venv/bin/python -m viral.cli worker --once
 
 # Schedule the clip to the enabled platforms (staggered)
@@ -69,6 +79,10 @@ cp .env.v2.example .env      # or export DATABASE_URL=sqlite:///viral.db
 due-post claiming, render command construction and subtitle escaping, caption
 resolution, and each platform client against a scripted session.
 
+49 tests now cover all of the above plus SRT/VTT parsing, ingestion with an
+injected subprocess runner, candidate generation (including the unpunctuated
+fallback), ranking, and the ingest → transcribe → select handler chain.
+
 ## Key design decisions (already enforced)
 
 - **Timestamps are ISO-8601 UTC strings** in `TEXT` columns on both dialects.
@@ -87,17 +101,17 @@ resolution, and each platform client against a scripted session.
 
 ## Intentionally not done yet
 
-1. **Ingest handler** — wire `yt-dlp` (metadata + audio-only first).
-2. **Transcription** — prefer existing captions; then a free API; local
-   faster-whisper only as a fallback.
-3. **Candidate selection** — cheap audio/visual features first, LLM on the
-   top 8 per source.
-4. **Caption/subtitle generation** — word-level ASS.
-5. **Flask dashboard** — status, approve/reject, manual enqueue, with auth.
-6. **Metrics ingestion** — close the feedback loop.
-7. **Multi-account routing** — clients currently read credentials from config;
+1. **LLM ranking** — send only the top 8 candidates per source to a free LLM.
+2. **Caption/subtitle generation** — word-level ASS for the burn-in step.
+3. **Flask dashboard** — status, approve/reject, manual enqueue, with auth.
+4. **Metrics ingestion** — close the feedback loop.
+5. **Multi-account routing** — clients currently read credentials from config;
    the `accounts` table exists but per-account tokens are not yet wired into
    the clients.
+6. **Schema migrations** — adding columns currently requires re-running
+   `init-db` on a fresh database; add Alembic or a small migration runner.
+7. **Audio transcription fallback** — when a source has no captions, the
+   transcribe job fails loudly instead of calling a free Whisper API.
 
 ## Security notes
 

@@ -56,14 +56,18 @@ def cmd_status(args: argparse.Namespace) -> int:
             conn, "SELECT status, COUNT(*) AS n FROM posts GROUP BY status ORDER BY status"
         )
         clips = db.fetchone(conn, "SELECT COUNT(*) AS n FROM clips")
+        sources = db.fetchone(conn, "SELECT COUNT(*) AS n FROM sources")
+        candidates = db.fetchone(conn, "SELECT COUNT(*) AS n FROM candidates")
         due = db.fetchone(
             conn,
             "SELECT COUNT(*) AS n FROM posts WHERE status = ? AND scheduled_at <= ?",
             ("pending", utcnow_iso()),
         )
-    print("jobs: ", {r["status"]: r["n"] for r in jobs} or "{}")
-    print("posts:", {r["status"]: r["n"] for r in posts} or "{}")
-    print("clips:", (clips or {}).get("n", 0))
+    print("jobs:  ", {r["status"]: r["n"] for r in jobs} or "{}")
+    print("posts: ", {r["status"]: r["n"] for r in posts} or "{}")
+    print("sources:", (sources or {}).get("n", 0))
+    print("candidates:", (candidates or {}).get("n", 0))
+    print("clips: ", (clips or {}).get("n", 0))
     print("due now:", (due or {}).get("n", 0))
     return 0
 
@@ -210,6 +214,23 @@ def cmd_enqueue_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ingest(args: argparse.Namespace) -> int:
+    db = _db()
+    db.init_schema()
+    payload = {
+        "url": args.url,
+        "kind": args.kind,
+        "rights_status": args.rights,
+        "prefer_captions": not args.no_captions,
+        "download_media": args.download_media,
+        "limit": args.limit,
+        "auto_render": args.auto_render,
+    }
+    job_id = queue.enqueue_job(db, JobType.INGEST, payload)
+    print(f"enqueued ingest job id={job_id}")
+    return 0
+
+
 def cmd_worker(args: argparse.Namespace) -> int:
     config = get_config()
     stop = threading.Event()
@@ -265,6 +286,16 @@ def build_parser() -> argparse.ArgumentParser:
     pub = sub.add_parser("enqueue-publish", help="queue a publish job")
     pub.add_argument("--post-id", type=int, default=None)
     pub.set_defaults(func=cmd_enqueue_publish)
+
+    ing = sub.add_parser("ingest", help="queue source ingestion (URL or file)")
+    ing.add_argument("--url", required=True, help="source URL or local file path")
+    ing.add_argument("--kind", default=None, choices=["youtube", "podcast", "upload", "other"])
+    ing.add_argument("--rights", default="unknown", help="rights status, e.g. owned/licensed")
+    ing.add_argument("--no-captions", action="store_true", help="skip caption download")
+    ing.add_argument("--download-media", action="store_true", help="download the media file")
+    ing.add_argument("--limit", type=int, default=6, help="candidates to select")
+    ing.add_argument("--auto-render", action="store_true", help="queue renders for selections")
+    ing.set_defaults(func=cmd_ingest)
 
     worker = sub.add_parser("worker", help="run the job worker")
     worker.add_argument("--once", action="store_true", help="process available work then exit")

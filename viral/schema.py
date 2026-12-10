@@ -30,6 +30,7 @@ def schema_statements(dialect: str = "sqlite") -> List[str]:
             token_expires_at TEXT,
             status TEXT NOT NULL DEFAULT 'active',
             daily_cap INTEGER NOT NULL DEFAULT 25,
+            meta_json TEXT,
             created_at TEXT NOT NULL,
             UNIQUE (platform, handle)
         );

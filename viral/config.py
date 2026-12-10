@@ -86,6 +86,17 @@ class Config:
     max_source_seconds: int = 0  # 0 = unlimited
     default_daily_clip_target: int = 25
 
+    # Transcription fallback (used only when a source has no captions)
+    groq_api_key: str | None = None
+    transcription_api_key: str | None = None
+    transcription_base_url: str = "https://api.openai.com/v1"
+    transcription_model: str = "whisper-1"
+
+    # LLM ranking / captions
+    llm_api_key: str | None = None
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "llama-3.1-8b-instant"
+
     # YouTube
     youtube_client_id: str | None = None
     youtube_client_secret: str | None = None
@@ -143,6 +154,17 @@ class Config:
             clip_fps=_env_int("CLIP_FPS", 30),
             max_source_seconds=_env_int("MAX_SOURCE_SECONDS", 0),
             default_daily_clip_target=_env_int("DAILY_CLIP_TARGET", 25),
+            groq_api_key=_env("GROQ_API_KEY"),
+            transcription_api_key=_env("TRANSCRIBE_API_KEY"),
+            transcription_base_url=_env(
+                "TRANSCRIBE_BASE_URL", "https://api.openai.com/v1"
+            )
+            or "https://api.openai.com/v1",
+            transcription_model=_env("TRANSCRIBE_MODEL", "whisper-1") or "whisper-1",
+            llm_api_key=_env("LLM_API_KEY") or _env("GROQ_API_KEY"),
+            llm_base_url=_env("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+            or "https://api.groq.com/openai/v1",
+            llm_model=_env("LLM_MODEL", "llama-3.1-8b-instant") or "llama-3.1-8b-instant",
             youtube_client_id=_env("YOUTUBE_CLIENT_ID"),
             youtube_client_secret=_env("YOUTUBE_CLIENT_SECRET"),
             youtube_refresh_token=_env("YOUTUBE_REFRESH_TOKEN"),

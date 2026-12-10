@@ -1,0 +1,27 @@
+# Render blueprint for the v2 dashboard (control plane only).
+# Do NOT run video processing on Render Free: 0.1 CPU / 512 MB / sleeps.
+services:
+  - type: web
+    name: viral-v2-dashboard
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-v2.txt
+    startCommand: python -m viral.web
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DASHBOARD_USER
+        value: admin
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: OUTPUT_DIR
+        value: output
+      - key: TEMP_DIR
+        value: temp

@@ -50,6 +50,9 @@ class Config:
     app_env: str = "development"
     log_level: str = "INFO"
     secret_key: str = "change-me"
+    dashboard_user: str = "admin"
+    dashboard_password: str = ""
+    port: int = 8000
 
     # Database: sqlite:///relative.db  or  postgresql://user:pass@host/db
     database_url: str = "sqlite:///viral.db"
@@ -117,6 +120,9 @@ class Config:
             app_env=_env("APP_ENV", "development") or "development",
             log_level=(_env("LOG_LEVEL", "INFO") or "INFO").upper(),
             secret_key=_env("SECRET_KEY", "change-me") or "change-me",
+            dashboard_user=_env("DASHBOARD_USER", "admin") or "admin",
+            dashboard_password=_env("DASHBOARD_PASSWORD", "") or "",
+            port=_env_int("PORT", 8000),
             database_url=_env("DATABASE_URL", "sqlite:///viral.db") or "sqlite:///viral.db",
             output_dir=_env("OUTPUT_DIR", "output") or "output",
             temp_dir=_env("TEMP_DIR", "temp") or "temp",

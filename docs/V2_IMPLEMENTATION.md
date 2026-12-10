@@ -25,10 +25,10 @@ pipeline matures.
 | Caption/subtitle parsing (SRT/VTT) | `viral/captions.py` | ✅ |
 | Source ingestion (yt-dlp, captions-first) | `viral/ingest.py` | ✅ |
 | Candidate generation + cheap scoring | `viral/select.py` | ✅ |
+| Flask dashboard + JSON API | `viral/web.py` | ✅ |
 | CLI | `viral/cli.py` | ✅ |
-| Tests | `tests/v2/` | ✅ 49 passing |
+| Tests | `tests/v2/` | ✅ 58 passing |
 | Metrics ingestion handler | `viral/worker.py` | 🚧 stub |
-| Flask dashboard | — | ⏳ next |
 | LLM ranking / word-level ASS | — | ⏳ next |
 | Multi-account token routing | — | ⏳ next |
 
@@ -60,6 +60,10 @@ cp .env.v2.example .env      # or export DATABASE_URL=sqlite:///viral.db
   --download-media --auto-render --limit 6
 .venv/bin/python -m viral.cli worker --once
 
+# Dashboard (Render Free control plane; set DASHBOARD_PASSWORD in production)
+DASHBOARD_PASSWORD=change-me .venv/bin/python -m viral.web
+# open http://localhost:8000
+
 # Schedule the clip to the enabled platforms (staggered)
 .venv/bin/python -m viral.cli create-posts --clip-id 1 \
   --start 2026-12-10T09:00:00+00:00 --interval 30
@@ -82,6 +86,10 @@ resolution, and each platform client against a scripted session.
 49 tests now cover all of the above plus SRT/VTT parsing, ingestion with an
 injected subprocess runner, candidate generation (including the unpunctuated
 fallback), ranking, and the ingest → transcribe → select handler chain.
+
+58 tests also cover the dashboard: health check, status API, ingest/render/
+publish enqueue endpoints, request validation, and HTTP Basic auth in
+production mode.
 
 ## Key design decisions (already enforced)
 
@@ -112,6 +120,17 @@ fallback), ranking, and the ingest → transcribe → select handler chain.
    `init-db` on a fresh database; add Alembic or a small migration runner.
 7. **Audio transcription fallback** — when a source has no captions, the
    transcribe job fails loudly instead of calling a free Whisper API.
+
+## Deployment (free tier)
+
+| Piece | Runtime | Notes |
+|---|---|---|
+| Dashboard | Render Free (`render.yaml`) | Control plane only; auth via `DASHBOARD_PASSWORD` |
+| Database | Neon Free | Set `DATABASE_URL` (pooled) |
+| Worker | GitHub Actions (`.github/workflows/worker.yml`) | Every 15 min, `worker --once`, installs FFmpeg |
+| Media | Cloudflare R2 | Optional `boto3`; needed for Instagram public URLs |
+
+Add the repository secrets referenced in the workflow before enabling it.
 
 ## Security notes
 

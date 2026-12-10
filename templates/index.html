@@ -689,13 +689,18 @@
         }
 
         async function openSocialLogin(platform) {
-            const resp = await fetch('/api/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ platform })
-            });
-            const res = await resp.json();
-            alert(res.message || res.error);
+            try {
+                const resp = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ platform })
+                });
+                const res = await resp.json();
+                if (res.auth_url) { window.location.href = res.auth_url; return; }
+                alert(res.error || res.message || 'Unknown error');
+            } catch (e) {
+                alert('Connection error: ' + e);
+            }
         }
 
         async function startClip() {

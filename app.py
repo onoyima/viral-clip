@@ -520,16 +520,13 @@ def social_login():
         url = oauth_manager.get_auth_url(platform)
         return jsonify({"auth_url": url})
     except Exception as e:
-        # Fallback: open browser login window for legacy flow
-        try:
-            def _open():
-                from src.uploaders.social_media_uploader import SocialMediaUploader
-                from src.utils.config import Config
-                SocialMediaUploader(Config()).open_login_window(platform)
-            threading.Thread(target=_open, daemon=True).start()
-            return jsonify({"message": f"OAuth not configured ({e}). Opened browser login window for manual fallback."})
-        except Exception as e2:
-            return jsonify({"error": f"OAuth not configured: {e}; fallback failed: {e2}"}), 500
+        hints = {
+            "youtube": "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env (Google Cloud Console: enable YouTube Data API v3, create OAuth Web client, add redirect URI http://localhost:5050/oauth/youtube/callback).",
+            "facebook": "Set META_APP_ID and META_APP_SECRET in .env (Meta Developer app, add redirect URI http://localhost:5050/oauth/facebook/callback).",
+            "instagram": "Set META_APP_ID and META_APP_SECRET in .env (Meta app + Instagram Business/Creator linked to Page, add redirect URI http://localhost:5050/oauth/instagram/callback).",
+            "tiktok": "Set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET in .env (TikTok Developer app, add redirect URI http://localhost:5050/oauth/tiktok/callback).",
+        }
+        return jsonify({"error": f"OAuth not configured for {platform}: {e}. {hints.get(platform,'')}"}), 400
 
 
 if __name__ == "__main__":
